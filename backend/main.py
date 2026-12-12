@@ -143,9 +143,7 @@ def import_publication(store, providers, payload):
             raise ValueError("OpenAlex classified this publication as an excluded type.")
     elif method == "isbn":
         record = providers.by_isbn(isbn)
-    elif method == "url" and providers.key:
-        if any(char in url for char in ',|"'):
-            raise ValueError("URL contains reserved filter characters. Use a DOI or add the URL manually in the form.")
+    elif method == "url" and providers.key and not any(char in url for char in ',|"'):
         try:
             works = providers.alex("works", {"filter": f'locations.landing_page_url:"{url}"',
                                              "per_page": 10, "select": SELECT}, "list")

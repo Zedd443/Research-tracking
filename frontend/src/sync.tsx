@@ -31,8 +31,9 @@ export default function SyncPage() {
   const [mode, setMode] = useState<Job['mode']>('historical')
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings') })
   const state = useQuery({ queryKey: ['sync'], queryFn: () => api<SyncState>('/sync'), refetchInterval: 1800, staleTime: 0 })
-  const latest = state.data?.jobs[0]
-  const active = state.data?.jobs.some(job => job.status === 'running') ?? false
+  const running = state.data?.jobs.find(job => job.status === 'running')
+  const latest = running ?? state.data?.jobs[0]
+  const active = Boolean(running)
   const start = useMutation({
     mutationFn: (payload: unknown) => api<Job>('/sync', json('POST', payload)),
     onSuccess: () => { cache.invalidateQueries({ queryKey: ['sync'] }); cache.invalidateQueries({ queryKey: ['overview'] }) },

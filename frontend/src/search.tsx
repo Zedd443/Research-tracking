@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type VisibilityState } from '@tanstack/react-table'
-import { ArrowDownToLine, Bookmark, Check, ChevronLeft, ChevronRight, Columns3, ExternalLink, Filter, Plus, Search, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowDownToLine, ArrowUp, Bookmark, Check, ChevronLeft, ChevronRight, Columns3, ExternalLink, Filter, Plus, Search, Upload, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, categories, displayNumber, json, readingStates, sources, type Publication, type Results, type Tracking } from './api'
 import { Dialog, Failure, Impact, Loading, Notice, PageTitle } from './ui'
@@ -304,7 +304,9 @@ export default function SearchPage({ scope }: { scope: Scope }) {
           <label className="inline-label">Sort by<select aria-label="Sort publications" value={params.get('sort') || 'date'} onChange={event => update({ sort: event.target.value })}>
             {Object.entries(sortOptions).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
           </select></label>
-          <button className="icon-button sorting" title={params.get('direction') === 'asc' ? 'Sort descending' : 'Sort ascending'} aria-label={params.get('direction') === 'asc' ? 'Sort descending' : 'Sort ascending'} onClick={() => update({ direction: params.get('direction') === 'asc' ? 'desc' : 'asc' })}>{params.get('direction') === 'asc' ? '↑' : '↓'}</button>
+          <button className="icon-button" title={params.get('direction') === 'asc' ? 'Sort descending' : 'Sort ascending'} aria-label={params.get('direction') === 'asc' ? 'Sort descending' : 'Sort ascending'} onClick={() => update({ direction: params.get('direction') === 'asc' ? 'desc' : 'asc' })}>
+            {params.get('direction') === 'asc' ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+          </button>
           <details className="columns-menu"><summary className="button"><Columns3 size={16} /> Columns</summary>
             <div className="menu-panel">{Object.entries(optional).map(([id, label]) => <label key={id}>
               <input type="checkbox" checked={table.getColumn(id)?.getIsVisible() ?? true} onChange={table.getColumn(id)?.getToggleVisibilityHandler()} /> {label}

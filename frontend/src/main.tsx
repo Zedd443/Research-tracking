@@ -30,7 +30,10 @@ const navigation = [
 ]
 
 function Frame() {
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('research-sidebar') === 'collapsed')
+  const [collapsed, setCollapsed] = useState(() => {
+    const preference = localStorage.getItem('research-sidebar')
+    return preference === 'hidden' || preference === 'collapsed'
+  })
   const [menu, setMenu] = useState(false)
   const [prefersDark, setPrefersDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const { data } = useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings') })
@@ -50,12 +53,12 @@ function Frame() {
     return () => preference.removeEventListener('change', onChange)
   }, [])
   useEffect(() => {
-    localStorage.setItem('research-sidebar', collapsed ? 'collapsed' : 'expanded')
+    localStorage.setItem('research-sidebar', collapsed ? 'hidden' : 'expanded')
   }, [collapsed])
 
-  return <div className={'frame ' + (collapsed ? 'collapsed ' : '') + (menu ? 'mobile-menu-open' : '')}>
+  return <div className={'frame ' + (collapsed ? 'sidebar-hidden ' : '') + (menu ? 'mobile-menu-open' : '')}>
     {menu && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setMenu(false)} />}
-    <aside className="sidebar">
+    <aside className="sidebar" id="workspace-sidebar">
       <Link className="brand" to="/" onClick={() => setMenu(false)} aria-label="Research Library overview">
         <span className="brand-icon"><BookOpen size={20} strokeWidth={1.8} /></span>
         <span className="brand-name">Research<br /><strong>Library</strong></span>
@@ -72,10 +75,11 @@ function Frame() {
     </aside>
     <div className="shell">
       <div className="topbar">
-        <button className="icon-button desktop-toggle" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(!collapsed)}>
+        <button className="button desktop-toggle" aria-controls="workspace-sidebar" aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}>
           {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          {collapsed ? 'Show sidebar' : 'Hide sidebar'}
         </button>
-        <button className="icon-button mobile-toggle" title="Toggle navigation" aria-label="Toggle navigation" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+        <button className="icon-button mobile-toggle" title="Toggle navigation" aria-label="Toggle navigation" aria-controls="workspace-sidebar" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           {menu ? <X size={20} /> : <Menu size={20} />}
         </button>
         <span className="topbar-label">Research workspace</span>

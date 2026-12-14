@@ -49,7 +49,7 @@ test('manual import, external tracking, bookmarks and direct navigation', async 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.goto('/sync')
   await expect(page.getByRole('heading', { name: 'Metadata Sync', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Start sync' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Start new sync' })).toBeDisabled()
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   await expect(page.getByText('Recent reading activity')).toBeVisible()
@@ -73,9 +73,12 @@ test('debounced search, filters, pagination and bulk edits at the viewport', asy
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
     await page.getByRole('button', { name: 'Close navigation' }).click({ position: { x: 360, y: 60 } })
   } else {
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click()
-    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
-    await page.getByRole('button', { name: 'Expand sidebar' }).click()
+    await page.getByRole('button', { name: 'Hide sidebar' }).click()
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden()
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
   }
   await page.getByRole('textbox', { name: 'Search publications' }).fill(prefix)
   await expect(page).toHaveURL(/q=Browser\+fixture/)
@@ -110,4 +113,25 @@ test('debounced search, filters, pagination and bulk edits at the viewport', asy
     await page.evaluate(() => window.innerWidth),
   )
   await page.screenshot({ path: info.outputPath('search.png'), fullPage: true })
+})
+
+test('paused sync offers to resume the saved job', async ({ page }) => {
+  const timestamp = '2026-12-14T16:52:00Z'
+  const job = {
+    id: 'saved-job', status: 'paused', mode: 'historical', categories: ['Finance'],
+    start_year: 2020, end_year: 2026, created_at: timestamp, checkpoint: timestamp,
+    position: 0, scope_count: 28, processed: 200, inserted: 185, updated: 0, duplicates: 0, failed: 0,
+  }
+  await page.route('**/api/sync', route => route.fulfill({
+    json: { jobs: [job], remaining: 0.9998, resets_at: '2026-12-15T00:00:00Z', key_configured: true },
+  }))
+  await page.route('**/api/sync/saved-job/resume', route => route.fulfill({ json: { ...job, status: 'running' } }))
+  await page.goto('/sync')
+  await expect(page.getByRole('heading', { name: 'OpenAlex daily free API quota' })).toBeVisible()
+  await expect(page.getByText('$0.9998 remaining')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Unfinished synchronization' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start new sync' })).toBeEnabled()
+  const resumed = page.waitForRequest(request => request.url().endsWith('/api/sync/saved-job/resume'))
+  await page.getByRole('button', { name: 'Resume from checkpoint' }).click()
+  expect((await resumed).method()).toBe('POST')
 })

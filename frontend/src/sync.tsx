@@ -7,6 +7,7 @@ import { Failure, Loading, Notice, PageTitle } from './ui'
 
 const modes = { historical: 'Historical collection / backfill', incremental: 'Recent publication update', refresh: 'Refresh citation counts' }
 const statusLabels: Record<string, string> = { running: 'Running', completed: 'Completed', paused: 'Paused', quota: 'Free budget reached', failed: 'Interrupted' }
+const canResume = (job: Job) => ['paused', 'failed', 'quota'].includes(job.status)
 const fields = [['processed', 'Processed'], ['inserted', 'Inserted'], ['updated', 'Updated'], ['duplicates', 'Duplicates identified'], ['failed', 'Failed requests']] as const
 
 function Checkpoint({ job, act, pending }: { job: Job; act: (job: Job, action: string) => void; pending: boolean }) {
@@ -22,7 +23,7 @@ function Checkpoint({ job, act, pending }: { job: Job; act: (job: Job, action: s
     <p className="checkpoint"><Clock size={16} /> Last saved checkpoint {displayTime(job.checkpoint)}</p>
     {job.message && <Notice>{job.message}</Notice>}
     {job.status === 'running' ? <button className="button" disabled={pending} onClick={() => act(job, 'pause')}><Pause size={16} /> Pause</button>
-      : ['paused', 'failed', 'quota'].includes(job.status) && <button className="button" disabled={pending} onClick={() => act(job, 'resume')}><Play size={16} /> Resume</button>}
+      : canResume(job) && <button className="button" disabled={pending} onClick={() => act(job, 'resume')}><Play size={16} /> Resume from checkpoint</button>}
   </div>
 }
 
@@ -32,7 +33,7 @@ export default function SyncPage() {
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings') })
   const state = useQuery({ queryKey: ['sync'], queryFn: () => api<SyncState>('/sync'), refetchInterval: 1800, staleTime: 0 })
   const running = state.data?.jobs.find(job => job.status === 'running')
-  const latest = running ?? state.data?.jobs[0]
+  const latest = running ?? state.data?.jobs.find(canResume) ?? state.data?.jobs[0]
   const active = Boolean(running)
   const start = useMutation({
     mutationFn: (payload: unknown) => api<Job>('/sync', json('POST', payload)),
@@ -51,7 +52,7 @@ export default function SyncPage() {
     {state.data && !state.data.key_configured && <Notice><span>A free OpenAlex key is required for synchronization.</span><Link className="button" to="/settings"><Settings2 size={16} /> Open settings</Link></Notice>}
     <div className="settings-grid sync-grid">
       <section className="panel detail-section">
-        <h2>Start synchronization</h2>
+        <h2>Start a new synchronization</h2>
         <form className="form" key={settings.data?.start_year} onSubmit={event => {
           event.preventDefault()
           const form = new FormData(event.currentTarget)
@@ -77,15 +78,17 @@ export default function SyncPage() {
             <input type="checkbox" name="categories" value={category} defaultChecked onChange={event =>
               event.currentTarget.form?.querySelector<HTMLInputElement>('input[name=categories]')?.setCustomValidity('')
             } />{category}</label>)}</div></fieldset>
+          <p className="sync-help">Start new sync creates a separate job. In Historical mode, it scans the selected years again. To continue an unfinished job, use Resume from checkpoint.</p>
           <Failure error={start.error} />
-          <button className="button primary" disabled={!state.data?.key_configured || active || start.isPending}><ArrowDownUp size={18} /> Start sync</button>
+          <button className="button primary" disabled={!state.data?.key_configured || active || start.isPending}><ArrowDownUp size={18} /> Start new sync</button>
         </form>
       </section>
       <section className="panel detail-section">
-        <h2>OpenAlex free budget</h2>
+        <h2>OpenAlex daily free API quota</h2>
         <p className="quota-value">{state.data?.remaining == null ? 'Awaiting quota check' : '$' + state.data.remaining.toFixed(4) + ' remaining'}</p>
-        <p className="muted">{state.data?.resets_at ? 'Resets ' + displayTime(state.data.resets_at) : 'Resets at midnight UTC. The sync pauses when the free daily balance is exhausted.'}</p>
-        <h2 className="section-gap">Latest synchronization</h2>
+        <p className="muted">OpenAlex displays the remaining free API allowance in dollars. The app pauses sync when that allowance runs out, with no charge.</p>
+        <p className="muted">{state.data?.resets_at ? 'Resets ' + displayTime(state.data.resets_at) : 'Resets daily at midnight UTC.'}</p>
+        <h2 className="section-gap">{running ? 'Current synchronization' : latest && canResume(latest) ? 'Unfinished synchronization' : 'Latest synchronization'}</h2>
         <Failure error={control.error} />
         {latest ? <Checkpoint job={latest} act={act} pending={control.isPending} /> : <p className="muted">There are no synchronization jobs yet.</p>}
       </section>
